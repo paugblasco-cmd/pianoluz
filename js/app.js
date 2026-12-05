@@ -625,9 +625,17 @@
   $('#setMicBtn').addEventListener('click', () => toggleMic(!I.mic.enabled));
   $('#setMicSens').addEventListener('input', (e) => { set.micSens = +e.target.value; saveSet(); applySettings(); });
   $('#setMicOct').addEventListener('change', (e) => { set.micOct = e.target.checked; saveSet(); applySettings(); });
+  let lastBadge = 0;
   I.on('miclevel', (rms, found) => {
+    // Indicador en vivo en la pantalla de práctica: se ve que el móvil está escuchando
+    const now = performance.now();
+    if (cur && now - lastBadge > 120) {
+      lastBadge = now;
+      const bars = '▁▂▃▄▅▆▇'[Math.min(6, Math.floor(rms * 120))];
+      $('#inputBadge').textContent = '🎤 ' + bars + ' ' + (found.length ? found.map((m) => U.noteName(m, set.noteNames === 'en' ? 'en' : 'es')).join(' ') : 'escuchando…');
+    }
     if (!$('#setModal').classList.contains('open')) return;
-    $('#micMeter').style.width = Math.min(100, rms * 600) + '%';
+    $('#micMeter').style.width = Math.min(100, Math.sqrt(rms) * 400) + '%';
     $('#micNotes').textContent = 'Notas detectadas: ' + (found.length ? found.map((m) => U.noteName(m, set.noteNames === 'en' ? 'en' : 'es')).join(', ') : '—');
   });
   // Evita que el micrófono "oiga" el propio sonido de la app

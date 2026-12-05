@@ -96,6 +96,8 @@ PL.input = (() => {
 
   async function enableMic() {
     const ctx = PL.audio.init();
+    // Hay que reanudar el audio dentro del toque del usuario (iPhone/Android lo bloquean si no)
+    try { ctx.resume(); } catch (e) { /* */ }
     try {
       mic.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
     } catch (e) {
@@ -145,13 +147,18 @@ PL.input = (() => {
     if (mic.prevSpec) {
       for (let i = 2; i < maxBin; i++) { const dd = spec[i] - mic.prevSpec[i]; if (dd > 0) flux += dd; energy += spec[i]; }
     }
+    mic.hist = mic.hist || [];
+    const prevSpec = mic.hist.length >= 3 ? mic.hist[mic.hist.length - 3] : mic.prevSpec;
+    mic.hist.push(spec); if (mic.hist.length > 4) mic.hist.shift();
     mic.prevSpec = spec;
+    const fundMag = (m, sp) => { const i = Math.round(U.freq(m) / bw); return sp && i > 0 && i + 1 < n ? Math.max(sp[i - 1], sp[i], sp[i + 1]) : 0; };
     const now = performance.now();
-    const onset = energy > 0 && flux / (energy + 1e-9) > 0.35 && now - mic.lastOnset > 90;
+    const onset = energy > 0 && flux / (energy + 1e-9) > 0.35 && energy > (mic.prevEnergy || 0) * 1.4 && now - mic.lastOnset > 90;
+    mic.prevEnergy = energy;
     if (onset) mic.lastOnset = now;
 
     // Puerta de ruido según sensibilidad
-    const gate = 0.004 + (1 - mic.sensitivity) * 0.03;
+    const gate = 0.0005 + (1 - mic.sensitivity) * 0.006;
     let found = [];
     if (rms > gate) {
       // Suelo de ruido aproximado
@@ -208,7 +215,7 @@ PL.input = (() => {
       if (found.includes(m)) {
         s.hits++; s.miss = 0;
         if (!s.on && s.hits >= 3) { s.on = true; s.t = now; press(m, 0.8, 'mic'); }
-        else if (s.on && onset && now - s.t > 140) { release(m, 'mic'); s.t = now; press(m, 0.8, 'mic'); }
+        else if (s.on && now - s.t > 140 && fundMag(m, spec) > fundMag(m, prevSpec) * 1.6) { release(m, 'mic'); s.t = now; press(m, 0.8, 'mic'); }
       } else {
         s.hits = 0; s.miss++;
         if (s.on && s.miss >= 4) { s.on = false; release(m, 'mic'); }
