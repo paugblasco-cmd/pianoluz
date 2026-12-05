@@ -1,0 +1,15 @@
+{
+  "name": "PianoLuz · Aprende piano",
+  "short_name": "PianoLuz",
+  "description": "Aprende piano con notas que caen, barra de luces y modo espera.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0d0b1f",
+  "theme_color": "#0d0b1f",
+  "lang": "es",
+  "icons": [
+    { "src": "icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}

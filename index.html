@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="theme-color" content="#0d0b1f">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="description" content="Aprende piano con notas que caen, barra de luces y modo espera. Funciona con teclado MIDI, micrófono o la pantalla.">
+  <title>PianoLuz · Aprende piano</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/icon.svg">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <canvas id="sky" aria-hidden="true"></canvas>
+
+  <!-- ================= BIBLIOTECA ================= -->
+  <section id="library" class="screen active" aria-label="Biblioteca">
+    <header class="lib-head">
+      <div class="brand">
+        <img src="icons/icon.svg" alt="" class="logo">
+        <div>
+          <h1>Biblioteca</h1>
+          <p class="sub">Elige una canción que te guste</p>
+        </div>
+      </div>
+      <div class="head-actions">
+        <span class="streak" id="streak" title="Días seguidos practicando">🔥 <b>0</b></span>
+        <button class="icon-btn" id="btnInput" title="Conectar teclado o micrófono"><span id="inputIcon">🎹</span></button>
+        <button class="icon-btn" id="btnSettings" title="Ajustes">⚙️</button>
+      </div>
+    </header>
+
+    <div class="tabs" role="tablist">
+      <button role="tab" data-tab="songs" class="active">Canciones</button>
+      <button role="tab" data-tab="mine">Mis canciones</button>
+      <span class="tab-ink"></span>
+    </div>
+
+    <div class="search-row">
+      <div class="search"><span>🔍</span><input id="search" type="search" placeholder="Buscar una canción o autor" autocomplete="off"></div>
+      <button class="icon-btn fav-filter" id="favFilter" title="Solo favoritas">♡</button>
+    </div>
+    <div class="chips" id="catChips"></div>
+    <div class="chips" id="levelChips"></div>
+
+    <div id="songList" class="song-list"></div>
+
+    <div class="import-card" id="importCard">
+      <button class="btn grad" id="btnImport">＋ Importar canción (MIDI)</button>
+      <p>Añade cualquier archivo <b>.mid</b> y practícalo con luces y notas que caen. También puedes arrastrarlo aquí.</p>
+    </div>
+    <input type="file" id="fileInput" accept=".mid,.midi,.kar,audio/midi,audio/x-midi" multiple hidden>
+
+    <nav class="bottom-nav">
+      <button class="active" data-nav="library"><span>🎼</span>Biblioteca</button>
+      <button data-nav="free"><span>🎹</span>Tocar libre</button>
+      <button data-nav="settings"><span>⚙️</span>Ajustes</button>
+    </nav>
+  </section>
+
+  <!-- ================= REPRODUCTOR ================= -->
+  <section id="player" class="screen" aria-label="Práctica">
+    <div class="p-top">
+      <button class="p-back" id="pBack">‹ Volver</button>
+      <div class="p-title"><b id="pTitle">—</b><small id="pSub"></small></div>
+      <div class="p-tools">
+        <button class="tool" id="tHands" title="Manos y modo">✋<i id="tHandsLbl">Ambas</i></button>
+        <button class="tool" id="tLoop" title="Modo repetición">🔁<i>Repetir</i></button>
+        <button class="tool" id="tSpeed" title="Velocidad">⏱<i id="tSpeedLbl">100%</i></button>
+        <button class="tool" id="tView" title="Vista">👁<i>Vista</i></button>
+        <button class="tool hide-sm" id="tFull" title="Pantalla completa">⛶<i>Pantalla</i></button>
+      </div>
+    </div>
+    <div class="p-bar">
+      <button class="mini-play" id="pPlay" title="Reproducir / pausa (Espacio)">▶</button>
+      <div class="seek" id="seek">
+        <div class="seek-track"></div>
+        <div class="seek-loop" id="seekLoop"></div>
+        <div class="seek-fill" id="seekFill"></div>
+        <div class="seek-thumb" id="seekThumb"></div>
+      </div>
+      <span class="p-time" id="pTime">0:00 / 0:00</span>
+    </div>
+
+    <div class="p-stage" id="pStage">
+      <canvas id="stage"></canvas>
+      <div class="hud">
+        <div class="hud-chip" id="hudMode">Modo espera</div>
+        <div class="hud-chip" id="hudAcc">Precisión —</div>
+        <div class="hud-chip combo" id="hudCombo"></div>
+      </div>
+      <div class="wait-msg" id="waitMsg"></div>
+      <div class="center-ctrl" id="centerCtrl">
+        <button class="cc-btn" id="cBack5" title="Atrás 5 s"><span>↺</span><small>5</small></button>
+        <button class="cc-play" id="cPlay" title="Empezar">▶</button>
+        <button class="cc-btn" id="cFwd5" title="Adelante 5 s"><span>↻</span><small>5</small></button>
+      </div>
+      <div class="input-badge" id="inputBadge"></div>
+      <div class="rotate-hint" id="rotateHint">Gira el móvil para ver más teclas ↻ <button aria-label="Cerrar">✕</button></div>
+
+      <!-- Paneles flotantes -->
+      <div class="pop" id="popHands">
+        <h4>Elige con qué mano practicar</h4>
+        <div class="hand-pick" data-group="hands">
+          <button data-v="L"><span class="hand l">✋</span>Izquierda</button>
+          <button data-v="R"><span class="hand r">✋</span>Derecha</button>
+          <button data-v="B"><span class="hand b">🙌</span>Ambas</button>
+        </div>
+        <h4>Modo</h4>
+        <div class="seg" data-group="mode">
+          <button data-v="wait">Espera</button><button data-v="rhythm">A ritmo</button><button data-v="listen">Escuchar</button>
+        </div>
+        <p class="hint" id="modeHint"></p>
+        <label class="switch"><input type="checkbox" id="optAccomp"><span></span>Tocar la otra mano automáticamente</label>
+      </div>
+
+      <div class="pop" id="popLoop">
+        <h4>Modo repetición</h4>
+        <p class="hint">Repite una misma parte de la canción varias veces.</p>
+        <div class="range2" id="loopRange"></div>
+        <p class="loop-lbl" id="loopLbl">Repetir de 0:00 a 0:00</p>
+        <div class="row">
+          <button class="btn sm ghost" id="loopA">Inicio = ahora</button>
+          <button class="btn sm ghost" id="loopB">Fin = ahora</button>
+        </div>
+        <button class="btn grad wide" id="loopToggle">Activar el modo repetición</button>
+      </div>
+
+      <div class="pop" id="popSpeed">
+        <h4>Velocidad <b id="speedVal">100%</b></h4>
+        <input type="range" id="speedRange" min="25" max="150" step="5" value="100">
+        <div class="seg" id="speedPresets"><button data-v="50">50%</button><button data-v="75">75%</button><button data-v="100">100%</button><button data-v="125">125%</button></div>
+        <label class="switch"><input type="checkbox" id="optMetro"><span></span>Metrónomo</label>
+      </div>
+
+      <div class="pop" id="popView">
+        <h4>Nombres de las notas</h4>
+        <div class="seg" data-group="noteNames"><button data-v="none">Ninguno</button><button data-v="es">Do Re Mi</button><button data-v="en">C D E</button></div>
+        <h4>Etiquetas en el teclado</h4>
+        <div class="seg" data-group="keyLabels"><button data-v="c">Solo Do</button><button data-v="all">Todas</button></div>
+        <h4>Velocidad de caída</h4>
+        <input type="range" id="lookRange" min="1.2" max="6" step="0.2" value="3">
+        <label class="switch"><input type="checkbox" id="optLed"><span></span>Barra de luces sobre las teclas</label>
+        <label class="switch"><input type="checkbox" id="optFull"><span></span>Teclado completo (88 teclas)</label>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= ANTES DE TOCAR ================= -->
+  <div class="modal" id="preModal">
+    <div class="sheet">
+      <button class="close" data-close>✕</button>
+      <div class="pre-head">
+        <div class="cover" id="preCover"></div>
+        <div>
+          <h2 id="preTitle"></h2>
+          <p id="preComposer"></p>
+          <p class="meta" id="preMeta"></p>
+        </div>
+      </div>
+      <h4>Después, elige con qué mano quieres practicar</h4>
+      <div class="hand-pick big" data-group="preHands">
+        <button data-v="L"><span class="hand l">✋</span>Izquierda</button>
+        <button data-v="R"><span class="hand r">✋</span>Derecha</button>
+        <button data-v="B"><span class="hand b">🙌</span>Ambas</button>
+      </div>
+      <h4>Modo</h4>
+      <div class="mode-cards" data-group="preMode">
+        <button data-v="wait"><b>⏸ Espera</b><small>Las notas se paran hasta que tocas la correcta</small></button>
+        <button data-v="rhythm"><b>🎯 A ritmo</b><small>Sigue el tempo y suma puntos por precisión</small></button>
+        <button data-v="listen"><b>🎧 Escuchar</b><small>Mira y escucha cómo suena la canción</small></button>
+      </div>
+      <h4>Velocidad <b id="preSpeedVal">100%</b></h4>
+      <input type="range" id="preSpeed" min="25" max="150" step="5" value="100">
+      <h4>Elige el fragmento con el que quieres empezar</h4>
+      <div class="range2" id="preRange"></div>
+      <p class="loop-lbl" id="preRangeLbl"></p>
+      <label class="switch"><input type="checkbox" id="preLoop"><span></span>Repetir este fragmento</label>
+      <div id="preHandSplit" class="hidden">
+        <h4>Reparto de manos (archivo MIDI)</h4>
+        <div class="seg" data-group="handMethod"><button data-v="auto">Automático (por pistas)</button><button data-v="split">Dividir en el Do central</button></div>
+      </div>
+      <div class="input-status" id="preInput"></div>
+      <button class="btn grad wide big" id="preStart">Empezar ▶</button>
+    </div>
+  </div>
+
+  <!-- ================= RESULTADOS ================= -->
+  <div class="modal" id="resModal">
+    <div class="sheet center">
+      <div class="res-stars" id="resStars"></div>
+      <h2 id="resTitle">¡Bien hecho!</h2>
+      <p class="res-song" id="resSong"></p>
+      <div class="res-score"><b id="resScore">0</b><span>puntos</span></div>
+      <div class="res-grid">
+        <div><b id="resAcc">0%</b><span>Precisión</span></div>
+        <div><b id="resHit">0</b><span>Aciertos</span></div>
+        <div><b id="resWrong">0</b><span>Errores</span></div>
+        <div><b id="resCombo">0</b><span>Mejor racha</span></div>
+      </div>
+      <p class="res-best" id="resBest"></p>
+      <p class="hint" id="resTip"></p>
+      <div class="row">
+        <button class="btn ghost" id="resLib">Biblioteca</button>
+        <button class="btn grad" id="resAgain">Repetir ↻</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= AJUSTES ================= -->
+  <div class="modal" id="setModal">
+    <div class="sheet tall">
+      <button class="close" data-close>✕</button>
+      <h2>Ajustes</h2>
+
+      <section class="set-sec">
+        <h3>🎹 Teclado MIDI</h3>
+        <p class="hint">Conecta tu piano digital o teclado por USB/Bluetooth. Es la forma más precisa de detectar lo que tocas.</p>
+        <button class="btn ghost" id="setMidiBtn">Conectar teclado MIDI</button>
+        <ul class="dev-list" id="midiList"></ul>
+        <label class="switch"><input type="checkbox" id="setSoundMidi"><span></span>Hacer sonar las notas del teclado MIDI (si no tiene altavoces)</label>
+        <h4>Luces en el teclado (teclados con teclas iluminadas)</h4>
+        <div class="row wrap">
+          <select id="setLightOut"><option value="">Desactivado</option></select>
+          <select id="setLightCh"></select>
+        </div>
+      </section>
+
+      <section class="set-sec">
+        <h3>🎤 Micrófono (piano acústico)</h3>
+        <p class="hint">La app escucha tu piano y reconoce las notas. Funciona mejor con notas sueltas, en un sitio tranquilo y con el móvil cerca del piano.</p>
+        <button class="btn ghost" id="setMicBtn">Activar micrófono</button>
+        <div class="meter"><div id="micMeter"></div></div>
+        <p class="mic-notes" id="micNotes">Notas detectadas: —</p>
+        <h4>Sensibilidad</h4>
+        <input type="range" id="setMicSens" min="0" max="1" step="0.05">
+        <label class="switch"><input type="checkbox" id="setMicOct"><span></span>Aceptar la nota en cualquier octava</label>
+      </section>
+
+      <section class="set-sec">
+        <h3>⌨️ Teclado del ordenador y pantalla</h3>
+        <p class="hint">Teclas <kbd>A W S E D F T G Y H U J K</kbd> = Do a Do (como un piano). <kbd>Z</kbd>/<kbd>X</kbd> cambian de octava. <kbd>Espacio</kbd> pausa, <kbd>←</kbd>/<kbd>→</kbd> 5 segundos. También puedes tocar las teclas de la pantalla.</p>
+        <label class="switch"><input type="checkbox" id="setKbd"><span></span>Usar el teclado del ordenador como piano</label>
+      </section>
+
+      <section class="set-sec">
+        <h3>🔊 Sonido</h3>
+        <div class="seg" data-group="soundMode"><button data-v="sampled">Piano real</button><button data-v="synth">Sintetizado</button></div>
+        <p class="hint" id="sampleState"></p>
+        <h4>Volumen</h4>
+        <input type="range" id="setVol" min="0" max="1" step="0.05">
+      </section>
+
+      <section class="set-sec">
+        <h3>📊 Progreso</h3>
+        <button class="btn ghost danger" id="setReset">Borrar progreso y estadísticas</button>
+      </section>
+      <p class="foot">PianoLuz · funciona sin conexión una vez cargada.</p>
+    </div>
+  </div>
+
+  <!-- ================= CONFIRMAR ================= -->
+  <div class="modal" id="askModal">
+    <div class="sheet center">
+      <p id="askMsg" style="font-size:17px;font-weight:600;margin:8px 0 18px"></p>
+      <div class="row"><button class="btn ghost" id="askNo">Cancelar</button><button class="btn grad" id="askOk">Sí</button></div>
+    </div>
+  </div>
+
+  <div id="dropHint">Suelta aquí tu archivo MIDI 🎵</div>
+
+  <script src="js/util.js"></script>
+  <script src="js/midi.js"></script>
+  <script src="js/songs.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/input.js"></script>
+  <script src="js/player.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
